@@ -1,0 +1,85 @@
+{
+    "name": "smronju/nativephp-local-notifications",
+    "version": "1.0.0",
+    "description": "Schedules a one-off local notification for an exact future date and time, and cancels it — no server, no push, works fully offline.",
+    "namespace": "LocalNotifications",
+    "keywords": ["nativephp", "mobile", "notifications", "local-notifications", "reminders", "scheduling"],
+    "category": "utilities",
+    "license": "MIT",
+    "pricing": {
+        "type": "free"
+    },
+    "author": {
+        "name": "Mohammad Shoriful Islam Ronju",
+        "email": "smronju@gmail.com",
+        "url": "https://github.com/smronju"
+    },
+    "homepage": "https://github.com/smronju/nativephp-local-notifications",
+    "repository": "https://github.com/smronju/nativephp-local-notifications",
+    "funding": [],
+    "platforms": [
+        "android",
+        "ios"
+    ],
+    "icon": "resources/icon.png",
+    "screenshots": [],
+    "bridge_functions": [
+        {
+            "name": "LocalNotifications.RequestPermission",
+            "android": "com.smronju.plugins.nativephp_local_notifications.LocalNotificationsFunctions.RequestPermission",
+            "ios": "LocalNotificationsFunctions.RequestPermission",
+            "description": "Request permission to show notifications, if not already determined"
+        },
+        {
+            "name": "LocalNotifications.Schedule",
+            "android": "com.smronju.plugins.nativephp_local_notifications.LocalNotificationsFunctions.Schedule",
+            "android_params": ["context"],
+            "ios": "LocalNotificationsFunctions.Schedule",
+            "description": "Schedule a one-off notification for an exact local date and time"
+        },
+        {
+            "name": "LocalNotifications.Cancel",
+            "android": "com.smronju.plugins.nativephp_local_notifications.LocalNotificationsFunctions.Cancel",
+            "android_params": ["context"],
+            "ios": "LocalNotificationsFunctions.Cancel",
+            "description": "Cancel a previously scheduled notification"
+        }
+    ],
+    "android": {
+        "min_version": 26,
+        "permissions": [
+            "android.permission.POST_NOTIFICATIONS",
+            "android.permission.SCHEDULE_EXACT_ALARM"
+        ],
+        "repositories": [],
+        "dependencies": {
+            "implementation": []
+        },
+        "init_function": "com.smronju.plugins.nativephp_local_notifications.initializeNotificationChannel",
+        "activities": [],
+        "services": [],
+        "receivers": [
+            {
+                "name": "com.smronju.plugins.nativephp_local_notifications.LocalNotificationReceiver",
+                "exported": false
+            }
+        ],
+        "providers": []
+    },
+    "ios": {
+        "min_version": "15.0",
+        "permissions": [],
+        "repositories": [],
+        "dependencies": {
+            "swift_packages": [],
+            "pods": []
+        }
+    },
+    "assets": {
+        "android": [],
+        "ios": []
+    },
+    "secrets": [],
+    "events": [],
+    "service_provider": "Smronju\\NativephpLocalNotifications\\LocalNotificationsServiceProvider"
+}

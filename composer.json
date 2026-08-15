@@ -1,0 +1,49 @@
+{
+    "name": "smronju/nativephp-local-notifications",
+    "description": "Schedules a one-off local notification for an exact future date and time, and cancels it — no server, no push, works fully offline.",
+    "version": "1.0.0",
+    "type": "nativephp-plugin",
+    "license": "MIT",
+    "homepage": "https://github.com/smronju/nativephp-local-notifications",
+    "keywords": ["nativephp", "mobile", "laravel", "notifications", "local-notifications", "reminders"],
+    "authors": [
+        {
+            "name": "Mohammad Shoriful Islam Ronju",
+            "email": "smronju@gmail.com"
+        }
+    ],
+    "support": {
+        "issues": "https://github.com/smronju/nativephp-local-notifications/issues",
+        "source": "https://github.com/smronju/nativephp-local-notifications"
+    },
+    "require": {
+        "php": "^8.2",
+        "nativephp/mobile": "^3.0|^4.0"
+    },
+    "autoload": {
+        "psr-4": {
+            "Smronju\\NativephpLocalNotifications\\": "src/"
+        }
+    },
+    "extra": {
+        "laravel": {
+            "providers": [
+                "Smronju\\NativephpLocalNotifications\\LocalNotificationsServiceProvider"
+            ]
+        },
+        "nativephp": {
+            "manifest": "nativephp.json"
+        }
+    },
+    "require-dev": {
+        "pestphp/pest": "^3.0"
+    },
+    "scripts": {
+        "test": "pest"
+    },
+    "config": {
+        "allow-plugins": {
+            "pestphp/pest-plugin": true
+        }
+    }
+}
