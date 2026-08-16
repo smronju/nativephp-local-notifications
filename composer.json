@@ -1,7 +1,7 @@
 {
     "name": "smronju/nativephp-local-notifications",
-    "description": "Schedules a one-off local notification for an exact future date and time, and cancels it — no server, no push, works fully offline.",
-    "version": "1.0.0",
+    "description": "Schedules a one-off local notification for an exact future date and time, or a daily-repeating one, and cancels either — no server, no push, works fully offline.",
+    "version": "1.1.0",
     "type": "nativephp-plugin",
     "license": "MIT",
     "homepage": "https://github.com/smronju/nativephp-local-notifications",

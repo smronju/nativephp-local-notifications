@@ -1,14 +1,15 @@
 # NativePHP Local Notifications
 
-Schedules a one-off local notification for an exact future date and time, and
-cancels it, for [NativePHP Mobile](https://nativephp.com). No server, no push, no
-network — works fully offline. iOS uses `UNUserNotificationCenter`; Android uses
-`AlarmManager` (exact-alarm scheduling) + a `BroadcastReceiver` that builds the
-notification directly, so it fires even if the app isn't running.
+Schedules a local notification — one-off at an exact future date and time, or
+repeating every day at the same time — and cancels either, for
+[NativePHP Mobile](https://nativephp.com). No server, no push, no network — works
+fully offline. iOS uses `UNUserNotificationCenter`; Android uses `AlarmManager`
+(exact-alarm scheduling) + a `BroadcastReceiver` that builds the notification
+directly, so it fires even if the app isn't running.
 
-Unlike the official paid Background+Local bundle, this only does one thing: fire a
-notification at a specific date and time you choose — not a repeating `dailyAt`/
-`weeklyOn` cadence.
+Unlike the official paid Background+Local bundle, this does exactly two things:
+fire a notification at a specific date and time you choose, or fire one every day
+at the same time — not the full `dailyAt`/`weeklyOn` cadence grammar.
 
 ## Requirements
 
@@ -46,9 +47,21 @@ LocalNotifications::schedule(
 // Scheduling again with the same id replaces it — reschedule by just calling
 // schedule() again, no need to cancel() first unless you want it gone for good.
 LocalNotifications::cancel('entry-01H8X...');
+
+// A daily reminder — `$body` is necessarily static, since nothing in your app
+// re-evaluates it at fire time. Fires every day at 09:00 local time, forever,
+// even if the app is never reopened after scheduling.
+LocalNotifications::scheduleDaily(
+    id: 'daily-overdue-reminder',
+    title: 'IOU reminder',
+    body: 'You may have overdue entries — open IOU to check.',
+    hour: 9,
+    minute: 0,
+);
+LocalNotifications::cancel('daily-overdue-reminder');
 ```
 
-Both calls are fire-and-forget: there's no event to listen for, because there's
+All calls are fire-and-forget: there's no event to listen for, because there's
 nothing meaningful to report back. Scheduling either succeeds or the OS silently
 suppresses it (no permission, alarm restricted, etc.) — either way there's no
 action for your app to take in response.
@@ -65,6 +78,17 @@ action for your app to take in response.
 - **Tapping a notification** opens the app (its default launcher activity) — it
   does not deep-link anywhere specific. Handle in-app routing yourself if you need
   that.
+- **Daily reminders have static content.** Nothing queries your app's data at
+  fire time — the title/body you pass at scheduling time is what shows every day.
+  If you need "3 overdue items" instead of "you may have overdue items," reschedule
+  the daily reminder with fresh text each time your app launches (still repeating
+  daily from that point — this only refreshes the copy, not the cadence).
+- **Android has no native daily-repeating exact alarm.** `scheduleDaily()`
+  schedules the next occurrence and the `BroadcastReceiver` reschedules the one
+  after that every time it fires — so the chain only continues as long as nothing
+  cancels it; nothing needs the app process to be running. iOS's
+  `UNCalendarNotificationTrigger(repeats: true)` handles this natively with no
+  such reschedule step.
 
 ## License
 

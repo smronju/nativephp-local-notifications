@@ -72,6 +72,58 @@ enum LocalNotificationsFunctions {
         }
     }
 
+    // MARK: - LocalNotifications.ScheduleDaily
+
+    /// Schedule a notification that repeats every day at the same local time,
+    /// forever, until `Cancel`led — fires even if the app has never been reopened
+    /// since scheduling.
+    ///
+    /// Parameters:
+    ///   - id: string — stable identifier; scheduling again with the same id replaces it
+    ///   - title: string
+    ///   - body: string — necessarily static: nothing re-evaluates it at fire time,
+    ///     since the app process is not involved in a daily repeat firing
+    ///   - hour: int (0-23), minute: int (0-59) — local wall-clock time
+    ///
+    /// `UNCalendarNotificationTrigger` with only hour/minute set and `repeats: true`
+    /// is natively daily-recurring — unlike Android, nothing here needs to
+    /// reschedule itself after firing.
+    class ScheduleDaily: BridgeFunction {
+        func execute(parameters: [String: Any]) throws -> [String: Any] {
+            guard let id = parameters["id"] as? String, !id.isEmpty else {
+                throw BridgeError.invalidParameters("id is required")
+            }
+            guard let title = parameters["title"] as? String else {
+                throw BridgeError.invalidParameters("title is required")
+            }
+            guard let body = parameters["body"] as? String else {
+                throw BridgeError.invalidParameters("body is required")
+            }
+            guard let hour = (parameters["hour"] as? NSNumber)?.intValue, (0...23).contains(hour) else {
+                throw BridgeError.invalidParameters("hour must be 0-23")
+            }
+            guard let minute = (parameters["minute"] as? NSNumber)?.intValue, (0...59).contains(minute) else {
+                throw BridgeError.invalidParameters("minute must be 0-59")
+            }
+
+            let content = UNMutableNotificationContent()
+            content.title = title
+            content.body = body
+            content.sound = .default
+
+            var components = DateComponents()
+            components.hour = hour
+            components.minute = minute
+
+            let trigger = UNCalendarNotificationTrigger(dateMatching: components, repeats: true)
+            let request = UNNotificationRequest(identifier: id, content: content, trigger: trigger)
+
+            UNUserNotificationCenter.current().add(request)
+
+            return BridgeResponse.success(data: ["success": true])
+        }
+    }
+
     // MARK: - LocalNotifications.Cancel
 
     /// Cancel a previously scheduled notification. A no-op if `id` has nothing

@@ -14,6 +14,13 @@
  *     body: 'Rent is due today',
  *     at: '2026-08-20 09:00:00',
  * });
+ * await localNotifications.scheduleDaily({
+ *     id: 'daily-overdue-reminder',
+ *     title: 'IOU reminder',
+ *     body: 'You may have overdue entries — open IOU to check.',
+ *     hour: 9,
+ *     minute: 0,
+ * });
  * await localNotifications.cancel({ id: 'entry-01H...' });
  */
 
@@ -66,7 +73,17 @@ export async function schedule(options) {
 }
 
 /**
- * Cancel a previously scheduled notification.
+ * Schedule a notification that repeats every day at the same local time,
+ * forever, until cancelled.
+ * @param {{id: string, title: string, body: string, hour: number, minute: number}} options
+ * @returns {Promise<any>}
+ */
+export async function scheduleDaily(options) {
+    return bridgeCall('LocalNotifications.ScheduleDaily', options);
+}
+
+/**
+ * Cancel a previously scheduled notification, one-off or daily.
  * @param {{id: string}} options
  * @returns {Promise<any>}
  */
@@ -80,6 +97,7 @@ export async function cancel(options) {
 export const localNotifications = {
     requestPermission,
     schedule,
+    scheduleDaily,
     cancel
 };
 

@@ -38,8 +38,31 @@ class LocalNotifications
     }
 
     /**
-     * Cancel a previously scheduled notification. A no-op if `$id` has
-     * nothing scheduled.
+     * Schedule a notification that repeats every day at the same local time,
+     * forever, until {@see cancel()} — fires even if the app has never been
+     * reopened since scheduling.
+     *
+     * `$body` is necessarily static: nothing re-evaluates it at fire time,
+     * since the app process is not involved in a daily repeat firing.
+     * Scheduling again with the same `$id` replaces any daily reminder
+     * already scheduled under it.
+     */
+    public function scheduleDaily(string $id, string $title, string $body, int $hour, int $minute): void
+    {
+        if (function_exists('nativephp_call')) {
+            nativephp_call('LocalNotifications.ScheduleDaily', json_encode([
+                'id' => $id,
+                'title' => $title,
+                'body' => $body,
+                'hour' => $hour,
+                'minute' => $minute,
+            ]));
+        }
+    }
+
+    /**
+     * Cancel a previously scheduled notification, one-off or daily. A no-op
+     * if `$id` has nothing scheduled.
      */
     public function cancel(string $id): void
     {

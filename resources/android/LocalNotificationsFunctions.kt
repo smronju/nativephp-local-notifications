@@ -17,12 +17,16 @@ import com.nativephp.mobile.bridge.BridgeError
 import com.nativephp.mobile.bridge.BridgeFunction
 import java.text.ParseException
 import java.text.SimpleDateFormat
+import java.util.Calendar
 import java.util.Locale
 
 private const val CHANNEL_ID = "local_notifications"
 private const val EXTRA_ID = "id"
 private const val EXTRA_TITLE = "title"
 private const val EXTRA_BODY = "body"
+private const val EXTRA_REPEAT_DAILY = "repeat_daily"
+private const val EXTRA_HOUR = "hour"
+private const val EXTRA_MINUTE = "minute"
 
 /**
  * Creates the notification channel notifications are posted under.
@@ -51,6 +55,74 @@ private fun parseLocalDateTime(value: String): Long? {
         formatter.parse(value)?.time
     } catch (e: ParseException) {
         null
+    }
+}
+
+/**
+ * The next wall-clock moment `hour:minute` occurs — today if that hasn't passed yet,
+ * tomorrow otherwise. Advancing by a calendar day (not +24h in millis) keeps this
+ * correct across a DST transition, where a day is 23 or 25 real hours.
+ */
+private fun nextDailyOccurrence(hour: Int, minute: Int): Long {
+    val calendar = Calendar.getInstance()
+    calendar.set(Calendar.HOUR_OF_DAY, hour)
+    calendar.set(Calendar.MINUTE, minute)
+    calendar.set(Calendar.SECOND, 0)
+    calendar.set(Calendar.MILLISECOND, 0)
+
+    if (calendar.timeInMillis <= System.currentTimeMillis()) {
+        calendar.add(Calendar.DAY_OF_MONTH, 1)
+    }
+
+    return calendar.timeInMillis
+}
+
+/**
+ * Schedules the alarm that fires [LocalNotificationReceiver]. Shared by [Schedule]
+ * and daily reminders — both a one-off `Schedule` call and a `ScheduleDaily` call (or
+ * the receiver rescheduling itself after firing) end up here.
+ */
+private fun scheduleAlarm(
+    context: Context,
+    id: String,
+    title: String,
+    body: String,
+    triggerAtMillis: Long,
+    repeatDaily: Boolean,
+    hour: Int = 0,
+    minute: Int = 0
+) {
+    val intent = Intent(context, LocalNotificationReceiver::class.java).apply {
+        putExtra(EXTRA_ID, id)
+        putExtra(EXTRA_TITLE, title)
+        putExtra(EXTRA_BODY, body)
+        putExtra(EXTRA_REPEAT_DAILY, repeatDaily)
+        if (repeatDaily) {
+            putExtra(EXTRA_HOUR, hour)
+            putExtra(EXTRA_MINUTE, minute)
+        }
+    }
+    val pendingIntent = PendingIntent.getBroadcast(
+        context,
+        id.hashCode(),
+        intent,
+        PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+    )
+
+    val alarmManager = context.getSystemService(Context.ALARM_SERVICE) as AlarmManager
+
+    // SCHEDULE_EXACT_ALARM is declared, but on API 33+ the user must still
+    // grant it via the "Alarms & reminders" system setting — there is no
+    // runtime dialog for it. Fall back to an inexact alarm rather than crash
+    // with a SecurityException when it hasn't been granted; a reminder that
+    // fires within a short window of the target time is still useful.
+    val canScheduleExact = Build.VERSION.SDK_INT < Build.VERSION_CODES.S ||
+        alarmManager.canScheduleExactAlarms()
+
+    if (canScheduleExact) {
+        alarmManager.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, triggerAtMillis, pendingIntent)
+    } else {
+        alarmManager.set(AlarmManager.RTC_WAKEUP, triggerAtMillis, pendingIntent)
     }
 }
 
@@ -107,41 +179,50 @@ object LocalNotificationsFunctions {
             val triggerAtMillis = parseLocalDateTime(at)
                 ?: throw BridgeError.InvalidParameters("at must be a valid \"yyyy-MM-dd HH:mm:ss\" date")
 
-            val intent = Intent(context, LocalNotificationReceiver::class.java).apply {
-                putExtra(EXTRA_ID, id)
-                putExtra(EXTRA_TITLE, title)
-                putExtra(EXTRA_BODY, body)
-            }
-            val pendingIntent = PendingIntent.getBroadcast(
-                context,
-                id.hashCode(),
-                intent,
-                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
-            )
-
-            val alarmManager = context.getSystemService(Context.ALARM_SERVICE) as AlarmManager
-
-            // SCHEDULE_EXACT_ALARM is declared, but on API 33+ the user must still
-            // grant it via the "Alarms & reminders" system setting — there is no
-            // runtime dialog for it. Fall back to an inexact alarm rather than crash
-            // with a SecurityException when it hasn't been granted; a reminder that
-            // fires within a short window of the due date is still useful.
-            val canScheduleExact = Build.VERSION.SDK_INT < Build.VERSION_CODES.S ||
-                alarmManager.canScheduleExactAlarms()
-
-            if (canScheduleExact) {
-                alarmManager.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, triggerAtMillis, pendingIntent)
-            } else {
-                alarmManager.set(AlarmManager.RTC_WAKEUP, triggerAtMillis, pendingIntent)
-            }
+            scheduleAlarm(context, id, title, body, triggerAtMillis, repeatDaily = false)
 
             return mapOf("success" to true)
         }
     }
 
     /**
-     * Cancel a previously scheduled notification. A no-op if `id` has nothing
-     * scheduled.
+     * Schedule a notification that repeats every day at the same local time,
+     * forever, until [Cancel]led — the notification fires even if the app has
+     * never been reopened since scheduling.
+     *
+     * Parameters:
+     *   - id: string — stable identifier; scheduling again with the same id replaces it
+     *   - title: string
+     *   - body: string — necessarily static: nothing re-evaluates it at fire time,
+     *     since the app process is not involved in a daily repeat firing
+     *   - hour: int (0-23), minute: int (0-59) — local wall-clock time
+     */
+    class ScheduleDaily(private val context: Context) : BridgeFunction {
+        override fun execute(parameters: Map<String, Any>): Map<String, Any> {
+            val id = parameters["id"] as? String
+                ?: throw BridgeError.InvalidParameters("id is required")
+            val title = parameters["title"] as? String
+                ?: throw BridgeError.InvalidParameters("title is required")
+            val body = parameters["body"] as? String
+                ?: throw BridgeError.InvalidParameters("body is required")
+            val hour = (parameters["hour"] as? Number)?.toInt()
+                ?: throw BridgeError.InvalidParameters("hour is required")
+            val minute = (parameters["minute"] as? Number)?.toInt()
+                ?: throw BridgeError.InvalidParameters("minute is required")
+
+            if (hour !in 0..23 || minute !in 0..59) {
+                throw BridgeError.InvalidParameters("hour must be 0-23 and minute must be 0-59")
+            }
+
+            scheduleAlarm(context, id, title, body, nextDailyOccurrence(hour, minute), repeatDaily = true, hour, minute)
+
+            return mapOf("success" to true)
+        }
+    }
+
+    /**
+     * Cancel a previously scheduled notification — one-off or daily. A no-op if
+     * `id` has nothing scheduled.
      */
     class Cancel(private val context: Context) : BridgeFunction {
         override fun execute(parameters: Map<String, Any>): Map<String, Any> {
@@ -206,6 +287,10 @@ class NotificationPermissionCoordinator : Fragment() {
  * killed, since `AlarmManager` wakes the app via this receiver rather than requiring
  * it to already be running. Builds and shows the notification directly; no PHP
  * involvement needed for a plain reminder.
+ *
+ * When the firing alarm was a daily reminder, this is also what keeps it repeating:
+ * Android has no built-in daily-repeating exact alarm, so the receiver reschedules
+ * tomorrow's occurrence itself every time it fires.
  */
 class LocalNotificationReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
@@ -233,5 +318,11 @@ class LocalNotificationReceiver : BroadcastReceiver() {
 
         val notificationManager = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
         notificationManager.notify(id.hashCode(), notification)
+
+        if (intent.getBooleanExtra(EXTRA_REPEAT_DAILY, false)) {
+            val hour = intent.getIntExtra(EXTRA_HOUR, 9)
+            val minute = intent.getIntExtra(EXTRA_MINUTE, 0)
+            scheduleAlarm(context, id, title, body, nextDailyOccurrence(hour, minute), repeatDaily = true, hour, minute)
+        }
     }
 }

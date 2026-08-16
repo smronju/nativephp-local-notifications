@@ -1,7 +1,7 @@
 {
     "name": "smronju/nativephp-local-notifications",
-    "version": "1.0.0",
-    "description": "Schedules a one-off local notification for an exact future date and time, and cancels it — no server, no push, works fully offline.",
+    "version": "1.1.0",
+    "description": "Schedules a one-off local notification for an exact future date and time, or a daily-repeating one, and cancels either — no server, no push, works fully offline.",
     "namespace": "LocalNotifications",
     "keywords": ["nativephp", "mobile", "notifications", "local-notifications", "reminders", "scheduling"],
     "category": "utilities",
@@ -38,11 +38,18 @@
             "description": "Schedule a one-off notification for an exact local date and time"
         },
         {
+            "name": "LocalNotifications.ScheduleDaily",
+            "android": "com.smronju.plugins.nativephp_local_notifications.LocalNotificationsFunctions.ScheduleDaily",
+            "android_params": ["context"],
+            "ios": "LocalNotificationsFunctions.ScheduleDaily",
+            "description": "Schedule a notification that repeats every day at the same local time"
+        },
+        {
             "name": "LocalNotifications.Cancel",
             "android": "com.smronju.plugins.nativephp_local_notifications.LocalNotificationsFunctions.Cancel",
             "android_params": ["context"],
             "ios": "LocalNotificationsFunctions.Cancel",
-            "description": "Cancel a previously scheduled notification"
+            "description": "Cancel a previously scheduled notification, one-off or daily"
         }
     ],
     "android": {
