@@ -54,7 +54,7 @@ LocalNotifications::cancel('entry-01H8X...');
 LocalNotifications::scheduleDaily(
     id: 'daily-overdue-reminder',
     title: 'IOU reminder',
-    body: 'You may have overdue entries — open IOU to check.',
+    body: 'Check your overdue entries — open IOU now!.',
     hour: 9,
     minute: 0,
 );
